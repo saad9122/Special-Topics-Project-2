@@ -6,7 +6,7 @@ from pathlib import Path
 import psycopg
 from psycopg.rows import dict_row
 
-from common import Result, fail, fetch_json
+from common import Result, fail, fetch_json, today
 
 # An estimate of 0 means none was given, so it is shown as null.
 COLUMNS = "id, title, notes, due_date, NULLIF(estimate_hours, 0) AS estimate_hours, status"
@@ -33,7 +33,7 @@ def init_db():
 # --- task tools ---------------------------------------------------------------
 
 def is_past(day):
-    return day is not None and day < date.today()
+    return day is not None and day < today()
 
 
 def one_task(rows, task_id):
@@ -42,7 +42,7 @@ def one_task(rows, task_id):
 
 def add_task(title, notes="", due_date=None, estimate_hours=0):
     if is_past(due_date):
-        return fail("past_date", f"{due_date} is in the past (today is {date.today()})")
+        return fail("past_date", f"{due_date} is in the past (today is {today()})")
     return Result(True, query(
         "INSERT INTO tasks (title, notes, due_date, estimate_hours) "
         f"VALUES (%s, %s, %s, %s) RETURNING {COLUMNS}",
@@ -53,7 +53,7 @@ def update_task(id, **changes):
     if not changes:
         return fail("bad_args", "Give at least one field to change")
     if is_past(changes.get("due_date")):
-        return fail("past_date", f"{changes['due_date']} is in the past (today is {date.today()})")
+        return fail("past_date", f"{changes['due_date']} is in the past (today is {today()})")
     # Column names are safe here: run_tool only lets through names from the registry.
     assignments = ", ".join(f"{column} = %s" for column in changes)
     return one_task(query(f"UPDATE tasks SET {assignments} WHERE id = %s RETURNING {COLUMNS}",

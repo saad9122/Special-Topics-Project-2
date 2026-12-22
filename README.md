@@ -1,6 +1,6 @@
 # To-Do Agent: ReAct and Reflection Engine
 
-A to-do assistant you talk to in plain English. The control loop, tool execution and error recovery are written from scratch in Python, with no agent framework. The only package is `psycopg`, the PostgreSQL driver.
+A to-do assistant you talk to in plain English. The control loop, tool execution and error recovery are written from scratch in Python, with no agent framework. The packages are `psycopg`, the PostgreSQL driver, and `streamlit`, which only draws the online page.
 
 ## Setup (Windows PowerShell)
 
@@ -27,6 +27,25 @@ python main.py "what is due Friday?"  # one request in the terminal
 
 `main.py` switches to the project's `.venv` by itself.
 
+To try the Streamlit page on your computer: `.venv\Scripts\python -m streamlit run streamlit_app.py`
+
+## Deploy to Streamlit Community Cloud
+
+1. Put the project in a GitHub repository. `.gitignore` keeps `.env` and `.venv` out; check that `.env` is not there before you push.
+2. At https://share.streamlit.io, create an app from that repository with `streamlit_app.py` as the main file.
+3. In the advanced settings, paste these secrets with your own values. The quotes are needed.
+
+   ```toml
+   DATABASE_URL = "your Neon connection string"
+   OPENROUTER_API_KEY = "your OpenRouter key"
+   LLM_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+   HOLIDAY_COUNTRY = "US"
+   APP_PASSWORD = "a password you choose"
+   TIMEZONE = "your timezone, such as America/New_York"
+   ```
+
+Set `APP_PASSWORD`: without it, anyone with the link can change your tasks and use up your requests. Everyone who signs in shares the same task list. Set `TIMEZONE` too, or "today" may be a day off.
+
 Each request is separate: the agent remembers tasks, but not earlier messages. When it asks which task you mean, repeat the request with the task's id.
 
 Free OpenRouter models allow 20 requests a minute and 50 a day (1,000 a day once you have bought 10 credits). Each step of the agent uses at least one request.
@@ -52,6 +71,7 @@ A request ends with a report of what was tried after 12 steps, or when an error 
 - `llm.py`: OpenRouter client and mock LLM
 - `common.py`: result object, `.env` reader and HTTP helper
 - `app.py`, `index.html`: web page, using only Python's built-in web server
+- `streamlit_app.py`: the page to deploy on Streamlit
 - `main.py`: starts the web page or the terminal chat
 - `schema.sql`: the `tasks` table
 - `test_agent.py`: tests

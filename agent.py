@@ -2,9 +2,9 @@
 import json
 import re
 import time
-from datetime import date, timedelta
+from datetime import timedelta
 
-from common import fail
+from common import fail, today
 from tools import TOOLS, describe, run_tool
 
 MAX_STEPS = 12        # replies from the model per request
@@ -85,10 +85,10 @@ class Agent:
         return "\n".join(f"- {describe(name, self.tools)}" for name in self.tools)
 
     def system_prompt(self):
-        today = date.today()
-        days = ", ".join(f"{today + timedelta(n):%A %Y-%m-%d}" for n in range(1, 8))
+        now = today()
+        days = ", ".join(f"{now + timedelta(n):%A %Y-%m-%d}" for n in range(1, 8))
         return SYSTEM.format(format=FORMAT_REMINDER, tools=self.tool_list(),
-                             today=f"{today:%A %Y-%m-%d}", days=days)
+                             today=f"{now:%A %Y-%m-%d}", days=days)
 
     def user_prompt(self):
         parts = [f"User request: {self.request}"]

@@ -2,11 +2,14 @@
 import http.client
 import json
 import threading
+import os
 import unittest
 from datetime import date, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 import psycopg
+from streamlit.testing.v1 import AppTest
 
 import app
 import tools
@@ -208,6 +211,49 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/chat", "[]")[0], 400)
         self.assertEqual(self.request("POST", "/chat", "{}", {"Content-Type": "text/plain"})[0], 403)
         self.assertEqual(self.request("GET", "/tasks", headers={"Host": "evil.example"})[0], 403)
+
+
+class StreamlitTests(unittest.TestCase):
+    def open_page(self, **settings):
+        """Run the page with a mock LLM and an empty fake task list."""
+        settings = {"DATABASE_URL": "x", "OPENROUTER_API_KEY": "x", "APP_PASSWORD": "", **settings}
+        for item in (patch.dict(os.environ, settings), patch("tools.init_db"),
+                     patch("tools.query", return_value=[]), patch("common.load_env"),
+                     patch("llm.OpenRouterLLM", return_value=MockLLM([act("list_tasks"), DONE]))):
+            item.start()
+            self.addCleanup(item.stop)
+        page = AppTest.from_file(str(Path(__file__).with_name("streamlit_app.py")), default_timeout=20).run()
+        self.assertFalse(page.exception)
+        return page
+
+    def test_request_shows_steps_and_answer(self):
+        page = self.open_page()
+        page.chat_input[0].set_value("hi").run()
+        self.assertFalse(page.exception)
+        self.assertIn("All done", [item.value for item in page.markdown])
+        self.assertTrue(any("list_tasks" in item.value for item in page.code))
+        page.run()  # the exchange is still there after a rerun
+        self.assertIn("All done", [item.value for item in page.markdown])
+
+    def test_example_button(self):
+        page = self.open_page()
+        page.button[0].click().run()
+        self.assertIn("All done", [item.value for item in page.markdown])
+
+    def test_password(self):
+        page = self.open_page(APP_PASSWORD="secret")
+        self.assertFalse(page.chat_input)
+        page.text_input[0].set_value("wrong")
+        page.button[0].click().run()
+        self.assertFalse(page.chat_input)
+        page.text_input[0].set_value("secret")
+        page.button[0].click().run()
+        self.assertTrue(page.chat_input)
+
+    def test_missing_settings(self):
+        page = self.open_page(DATABASE_URL="")
+        self.assertIn("DATABASE_URL", page.error[0].value)
+        self.assertFalse(page.chat_input)
 
 
 if __name__ == "__main__":

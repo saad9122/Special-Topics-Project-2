@@ -17,13 +17,11 @@ if __name__ == "__main__" and VENV_PYTHON.exists() and Path(sys.prefix).resolve(
     except KeyboardInterrupt:
         sys.exit()
 
-import os
-
 import psycopg
 
 import app
 from agent import Agent
-from common import load_env
+from common import load_env, missing_settings
 from llm import OpenRouterLLM
 from tools import init_db
 
@@ -32,8 +30,7 @@ def setup():
     """Load .env, check it is filled in and prepare the database. Exits with a message if not."""
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     load_env()
-    missing = [key for key in ("DATABASE_URL", "OPENROUTER_API_KEY") if not os.environ.get(key)]
-    if missing:
+    if missing := missing_settings():
         sys.exit(f"Please fill in {' and '.join(missing)} in the .env file, then run this again.")
     try:
         init_db()

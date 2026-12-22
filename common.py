@@ -5,8 +5,10 @@ import os
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 
 @dataclass
@@ -30,6 +32,16 @@ def load_env(path=Path(__file__).with_name(".env")):
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+
+
+def missing_settings():
+    return [key for key in ("DATABASE_URL", "OPENROUTER_API_KEY") if not os.environ.get(key)]
+
+
+def today():
+    """Today's date in TIMEZONE, or in the computer's own timezone if that is empty."""
+    zone = os.environ.get("TIMEZONE")
+    return datetime.now(ZoneInfo(zone) if zone else None).date()
 
 
 def fetch_json(url, payload=None, headers=None, timeout=60):
